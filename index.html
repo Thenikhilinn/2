@@ -1,0 +1,237 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daddy Game — Casino Combo</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0b0b0b;
+      color: #fff;
+      overflow-x: hidden;
+      text-align: center;
+    }
+    header {
+      padding: 15px;
+      background: #111;
+    }
+    header h1 {
+      font-size: 28px;
+      margin: 0;
+      color: #f5c518;
+    }
+    .logo {
+      font-size: 40px;
+    }
+    .wallet {
+      font-size: 20px;
+      margin: 10px 0;
+      padding: 10px 20px;
+      display: inline-block;
+      border-radius: 10px;
+      background: #222;
+    }
+    nav {
+      display: flex;
+      background: #222;
+      margin-top: 10px;
+    }
+    nav button {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      cursor: pointer;
+      background: #222;
+      color: #fff;
+    }
+    nav button.active { background: #444; }
+    .game-section { display: none; padding: 20px; }
+    .game-section.active { display: block; }
+    /* WinGo */
+    .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0; }
+    .chip, .option, .color-btn {
+      padding: 12px;
+      text-align: center;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #333;
+    }
+    .chip.active, .option.active, .color-btn.active { background: #28a745; }
+    .options, .colors { display: flex; justify-content: center; gap: 15px; margin: 10px 0; }
+    .color-btn.red { background: #c0392b; }
+    .color-btn.green { background: #27ae60; }
+    .color-btn.violet { background: #8e44ad; }
+    .color-btn.active { filter: brightness(1.2); }
+    /* Aviator */
+    .aviator-game { text-align: center; margin-top: 20px; position: relative; height: 200px; overflow: hidden; border: 1px solid #333; border-radius: 10px; }
+    .plane {
+      font-size: 40px;
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      transition: left 0.1s linear;
+    }
+    .multiplier { font-size: 28px; margin: 15px 0; }
+    .aviator-controls input { padding: 8px; font-size: 16px; width: 100px; text-align: center; }
+    .aviator-controls button { padding: 10px 20px; margin-left: 10px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; background: #28a745; color: #fff; }
+    .crash { color: #e74c3c; font-size: 32px; margin-top: 20px; }
+    .result-popup {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      font-size: 28px;
+      flex-direction: column;
+      z-index: 999;
+    }
+    .result-popup.show { display: flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🎲</div>
+    <h1>Daddy Game</h1>
+    <div class="wallet">Wallet: ₹<span id="wallet">5000</span></div>
+  </header>  <nav>
+    <button id="tab-wingo" class="active">WinGo</button>
+    <button id="tab-aviator">Aviator</button>
+  </nav>  <!-- WinGo Game -->  <section id="wingo" class="game-section active">
+    <h2>WinGo — Bet Options</h2>
+    <div class="chips">
+      <div class="chip">0</div>
+      <div class="chip">1</div>
+      <div class="chip">2</div>
+      <div class="chip">3</div>
+      <div class="chip">4</div>
+      <div class="chip">5</div>
+      <div class="chip">6</div>
+      <div class="chip">7</div>
+      <div class="chip">8</div>
+      <div class="chip">9</div>
+    </div>
+    <div class="options">
+      <div class="option">Big</div>
+      <div class="option">Small</div>
+    </div>
+    <div class="colors">
+      <div class="color-btn red">Red</div>
+      <div class="color-btn green">Green</div>
+      <div class="color-btn violet">Violet</div>
+    </div>
+    <button onclick="playWinGo()">Play</button>
+  </section>  <!-- Aviator Game -->  <section id="aviator" class="game-section">
+    <h2>Daddy Game — Aviator</h2>
+    <div class="aviator-game">
+      <div id="plane" class="plane">✈️</div>
+      <div class="multiplier" id="aviator-multiplier">1.00x</div>
+      <div class="aviator-controls">
+        <input type="number" id="aviator-bet" value="100" min="10" step="10" />
+        <button onclick="startAviator()">Start</button>
+        <button onclick="cashout()" id="cashout-btn" disabled>Cashout</button>
+      </div>
+      <div id="aviator-status"></div>
+    </div>
+  </section>  <div class="result-popup" id="result-popup">
+    <div id="result-text"></div>
+    <button onclick="closeResult()">Close</button>
+  </div>  <script>
+    let wallet = 5000;
+    const walletEl = document.getElementById('wallet');
+    function updateWallet(){ walletEl.textContent = wallet; }
+
+    // Tab switching
+    const tabWingo = document.getElementById('tab-wingo');
+    const tabAviator = document.getElementById('tab-aviator');
+    const wingoSection = document.getElementById('wingo');
+    const aviatorSection = document.getElementById('aviator');
+    tabWingo.onclick = () => { tabWingo.classList.add('active'); tabAviator.classList.remove('active'); wingoSection.classList.add('active'); aviatorSection.classList.remove('active'); }
+    tabAviator.onclick = () => { tabAviator.classList.add('active'); tabWingo.classList.remove('active'); aviatorSection.classList.add('active'); wingoSection.classList.remove('active'); }
+
+    // WinGo logic
+    let selectedChip = null, selectedOption = null, selectedColor = null;
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.onclick = () => { document.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); chip.classList.add('active'); selectedChip = chip.textContent; };
+    });
+    document.querySelectorAll('.option').forEach(opt => {
+      opt.onclick = () => { document.querySelectorAll('.option').forEach(o => o.classList.remove('active')); opt.classList.add('active'); selectedOption = opt.textContent; };
+    });
+    document.querySelectorAll('.color-btn').forEach(btn => {
+      btn.onclick = () => { document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); selectedColor = btn.textContent; };
+    });
+    function playWinGo(){
+      let bet = 100;
+      if(wallet < bet){ alert('Not enough balance'); return; }
+      wallet -= bet; updateWallet();
+      let result = Math.floor(Math.random()*10);
+      let colorResult = ['Red','Green','Violet'][Math.floor(Math.random()*3)];
+      setTimeout(()=>{
+        let win = false;
+        if(selectedChip && result == selectedChip) win = true;
+        if(selectedOption === 'Big' && result >=5) win = true;
+        if(selectedOption === 'Small' && result <5) win = true;
+        if(selectedColor && colorResult === selectedColor) win = true;
+        if(win){
+          wallet += bet*2;
+          showResult('🎉 You Won! Number: '+result+' Color: '+colorResult);
+        } else {
+          showResult('❌ You Lost! Number: '+result+' Color: '+colorResult);
+        }
+        updateWallet();
+      },1000);
+    }
+
+    // Aviator logic
+    let aviatorInterval, aviatorMultiplier, aviatorCrashed, planeX;
+    function startAviator(){
+      let bet = parseInt(document.getElementById('aviator-bet').value);
+      if(wallet < bet){ alert('Not enough balance'); return; }
+      wallet -= bet; updateWallet();
+      document.getElementById('aviator-status').textContent = '';
+      aviatorMultiplier = 1.0;
+      aviatorCrashed = false;
+      planeX = 0;
+      const plane = document.getElementById('plane');
+      plane.style.left = '0px';
+      plane.style.display = 'block';
+      document.getElementById('cashout-btn').disabled = false;
+      aviatorInterval = setInterval(()=>{
+        aviatorMultiplier += 0.02;
+        document.getElementById('aviator-multiplier').textContent = aviatorMultiplier.toFixed(2)+'x';
+        planeX += 12;
+        plane.style.left = planeX + 'px';
+        if(Math.random() < 0.005 * aviatorMultiplier || planeX > window.innerWidth-100){
+          crashAviator();
+        }
+      },100);
+    }
+    function crashAviator(){
+      clearInterval(aviatorInterval);
+      aviatorCrashed = true;
+      document.getElementById('cashout-btn').disabled = true;
+      document.getElementById('aviator-status').innerHTML = '<div class="crash">💥 Crash!</div>';
+      document.getElementById('plane').style.display = 'none';
+    }
+    function cashout(){
+      if(aviatorCrashed){ return; }
+      clearInterval(aviatorInterval);
+      let bet = parseInt(document.getElementById('aviator-bet').value);
+      let winAmount = Math.floor(bet * aviatorMultiplier);
+      wallet += winAmount;
+      updateWallet();
+      document.getElementById('cashout-btn').disabled = true;
+      document.getElementById('aviator-status').textContent = 'You cashed out at '+aviatorMultiplier.toFixed(2)+'x and won ₹'+winAmount;
+    }
+
+    // Result popup
+    function showResult(text){
+      document.getElementById('result-text').textContent = text;
+      document.getElementById('result-popup').classList.add('show');
+    }
+    function closeResult(){ document.getElementById('result-popup').classList.remove('show'); }
+  </script></body>
+</html>
